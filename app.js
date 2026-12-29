@@ -1766,7 +1766,7 @@ async function startLive() {
     scheduleRenderDrawings();
     updatePipCalculator();
     syncJournalLivePrices();
-    ws = new WebSocket('wss://stream.binance.com:9443/ws/paxgusdt@trade');
+    ws = new WebSocket('ws = new WebSocket(`ws = new WebSocket(`wss://data-stream.binance.vision/ws/${SYMBOL.toLowerCase()}@kline_${timeframe}`);://data-stream.binance.vision/ws/${SYMBOL.toLowerCase()}@kline_${timeframe}`);://stream.binance.com:9443/ws/paxgusdt@trade');
     ws.onopen = () => setStatus('Live (PAXG)', true);
     ws.onmessage = (event) => {
       const t = JSON.parse(event.data), price = Number(t.p);
@@ -2110,7 +2110,7 @@ async function loadCandles(timeframe) {
   startCandleTimer(timeframe, timerEl);
 
   // Connect live WebSocket updates
-  ws = new WebSocket(`wss://stream.binance.com:9443/ws/${SYMBOL.toLowerCase()}@kline_${timeframe}`);
+  ws = new WebSocket(`ws = new WebSocket(`ws = new WebSocket(`wss://data-stream.binance.vision/ws/${SYMBOL.toLowerCase()}@kline_${timeframe}`);://data-stream.binance.vision/ws/${SYMBOL.toLowerCase()}@kline_${timeframe}`);://stream.binance.com:9443/ws/${SYMBOL.toLowerCase()}@kline_${timeframe}`);
   ws.onmessage = (event) => {
     const msg = JSON.parse(event.data);
     const k = msg.k;
