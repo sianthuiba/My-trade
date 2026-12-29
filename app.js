@@ -1996,3 +1996,166 @@ export function clearPDHPDLLines(series) {
     pdlLine = null;
   }
 }
+import { updatePDHPDLLines, calculatePreviousDayOHLC } from './pdhPdl.js';
+import { startCandleTimer } from './candleTimer.js';
+
+const SYMBOL = 'PAXGUSDT';
+let currentTF = '15m';
+let showPivots = true;
+let showPdhPdl = true;
+let pivotLines = [];
+let ws = null;
+let candles = [];
+
+const chartEl = document.getElementById('chart');
+const timerEl = document.getElementById('candle-countdown');
+
+const chart = LightweightCharts.createChart(chartEl, {
+  layout: {
+    background: { color: '#131722' },
+    textColor: '#d1d4dc',
+  },
+  grid: {
+    vertLines: { color: '#1e222d' },
+    horzLines: { color: '#1e222d' },
+  },
+  rightPriceScale: { borderColor: '#2a2e39' },
+  timeScale: { borderColor: '#2a2e39', timeVisible: true },
+  crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+});
+
+const candleSeries = chart.addCandlestickSeries({
+  upColor: '#26a69a',
+  downColor: '#ef5350',
+  borderVisible: false,
+  wickUpColor: '#26a69a',
+  wickDownColor: '#ef5350',
+});
+
+// Resize chart when window changes size
+window.addEventListener('resize', () => {
+  chart.applyOptions({
+    width: chartEl.clientWidth,
+    height: chartEl.clientHeight,
+  });
+});
+
+function clearPivotLines() {
+  pivotLines.forEach((line) => candleSeries.removePriceLine(line));
+  pivotLines = [];
+}
+
+function updateDailyPivots() {
+  clearPivotLines();
+  if (!showPivots) return;
+
+  // Uses previous COMPLETED UTC day's H, L, C
+  const prev = calculatePreviousDayOHLC(candles);
+  if (!prev) return;
+
+  const { high: H, low: L, close: C } = prev;
+  const P = (H + L + C) / 3;
+  const levels = [
+    { label: 'D R3', price: H + 2 * (P - L), color: '#ef5350' },
+    { label: 'D R2', price: P + (H - L), color: '#ef5350' },
+    { label: 'D R1', price: 2 * P - L, color: '#ef5350' },
+    { label: 'D P',  price: P, color: '#ffb74d' },
+    { label: 'D S1', price: 2 * P - H, color: '#26a69a' },
+    { label: 'D S2', price: P - (H - L), color: '#26a69a' },
+    { label: 'D S3', price: L - 2 * (H - P), color: '#26a69a' },
+  ];
+
+  levels.forEach((lvl) => {
+    const line = candleSeries.createPriceLine({
+      price: lvl.price,
+      color: lvl.color,
+      lineWidth: 1,
+      lineStyle: 0,
+      axisLabelVisible: true,
+      title: lvl.label,
+    });
+    pivotLines.push(line);
+  });
+}
+
+function refreshOverlays() {
+  updateDailyPivots();
+  updatePDHPDLLines(candleSeries, candles, showPdhPdl);
+}
+
+async function loadCandles(timeframe) {
+  currentTF = timeframe;
+
+  // Close previous live stream if open
+  if (ws) {
+    ws.close();
+    ws = null;
+  }
+
+  // Fetch recent historical candles from Binance
+  const url = `https://api.binance.com/api/v3/klines?symbol=${SYMBOL}&interval=${timeframe}&limit=500`;
+  const res = await fetch(url);
+  const raw = await res.json();
+
+  candles = raw.map((k) => ({
+    time: Math.floor(k[0] / 1000),
+    open: parseFloat(k[1]),
+    high: parseFloat(k[2]),
+    low: parseFloat(k[3]),
+    close: parseFloat(k[4]),
+  }));
+
+  candleSeries.setData(candles);
+  refreshOverlays();
+  startCandleTimer(timeframe, timerEl);
+
+  // Connect live WebSocket updates
+  ws = new WebSocket(`wss://stream.binance.com:9443/ws/${SYMBOL.toLowerCase()}@kline_${timeframe}`);
+  ws.onmessage = (event) => {
+    const msg = JSON.parse(event.data);
+    const k = msg.k;
+    const liveCandle = {
+      time: Math.floor(k.t / 1000),
+      open: parseFloat(k.o),
+      high: parseFloat(k.h),
+      low: parseFloat(k.l),
+      close: parseFloat(k.c),
+    };
+
+    candleSeries.update(liveCandle);
+
+    // Keep local array updated so daily pivots & PDH/PDL stay accurate on rollover
+    const last = candles[candles.length - 1];
+    if (last && last.time === liveCandle.time) {
+      candles[candles.length - 1] = liveCandle;
+    } else {
+      candles.push(liveCandle);
+      refreshOverlays();
+    }
+  };
+}
+
+// Timeframe buttons
+document.querySelectorAll('.tf-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tf-btn').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    loadCandles(btn.dataset.tf);
+  });
+});
+
+// Overlay toggle buttons
+document.getElementById('toggle-pivots').addEventListener('click', (e) => {
+  showPivots = !showPivots;
+  e.target.classList.toggle('active', showPivots);
+  updateDailyPivots();
+});
+
+document.getElementById('toggle-pdh-pdl').addEventListener('click', (e) => {
+  showPdhPdl = !showPdhPdl;
+  e.target.classList.toggle('active', showPdhPdl);
+  updatePDHPDLLines(candleSeries, candles, showPdhPdl);
+});
+
+// Start app
+loadCandles(currentTF);
