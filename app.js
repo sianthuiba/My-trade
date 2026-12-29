@@ -1908,3 +1908,91 @@ renderJournal();
 resizeAll();
 setInterval(tickJournalEverySecond, 1000);
 startLive();
+// pdhPdl.js
+
+let pdhLine = null;
+let pdlLine = null;
+
+/**
+ * Calculates Previous Day High & Low using UTC day boundaries.
+ * Expects candles sorted oldest -> newest: [{ time, open, high, low, close }, ...]
+ * where `time` is a Unix timestamp in seconds.
+ */
+export function calculatePDHPDL(candles) {
+  if (!candles || candles.length === 0) return null;
+
+  const getUtcDayKey = (unixSec) => {
+    const d = new Date(unixSec * 1000);
+    return `${d.getUTCFullYear()}-${d.getUTCMonth()}-${d.getUTCDate()}`;
+  };
+
+  // Identify the current (latest) UTC day from the last candle
+  const latestDayKey = getUtcDayKey(candles[candles.length - 1].time);
+
+  // Collect all candles from the UTC day immediately BEFORE the latest day
+  let prevDayKey = null;
+  let high = -Infinity;
+  let low = Infinity;
+
+  for (let i = candles.length - 1; i >= 0; i--) {
+    const c = candles[i];
+    const dayKey = getUtcDayKey(c.time);
+
+    if (dayKey === latestDayKey) continue; // Skip today's forming candles
+
+    if (prevDayKey === null) {
+      prevDayKey = dayKey;
+    }
+
+    if (dayKey !== prevDayKey) break; // Done collecting previous day
+
+    if (c.high > high) high = c.high;
+    if (c.low < low) low = c.low;
+  }
+
+  if (prevDayKey === null) return null;
+  return { pdh: high, pdl: low };
+}
+
+/**
+ * Draws or updates PDH and PDL price lines on the candlestick series.
+ */
+export function updatePDHPDLLines(series, candles, visible = true) {
+  clearPDHPDLLines(series);
+  if (!visible) return;
+
+  const levels = calculatePDHPDL(candles);
+  if (!levels) return;
+
+  pdhLine = series.createPriceLine({
+    price: levels.pdh,
+    color: '#ef5350',
+    lineWidth: 1,
+    lineStyle: 2, // Dashed
+    axisLabelVisible: true,
+    title: 'PDH',
+  });
+
+  pdlLine = series.createPriceLine({
+    price: levels.pdl,
+    color: '#26a69a',
+    lineWidth: 1,
+    lineStyle: 2, // Dashed
+    axisLabelVisible: true,
+    title: 'PDL',
+  });
+}
+
+/**
+ * Removes existing PDH/PDL lines from the series.
+ */
+export function clearPDHPDLLines(series) {
+  if (pdhLine) {
+    series.removePriceLine(pdhLine);
+    pdhLine = null;
+  }
+  if (pdlLine) {
+    series.removePriceLine(pdlLine);
+    pdlLine = null;
+  }
+}
