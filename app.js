@@ -1996,33 +1996,6 @@ export function clearPDHPDLLines(series) {
     pdlLine = null;
   }
 }
-import { updatePDHPDLLines, calculatePreviousDayOHLC } from './pdhPdl.js';
-import { startCandleTimer } from './candleTimer.js';
-
-const SYMBOL = 'PAXGUSDT';
-let currentTF = '15m';
-let showPivots = true;
-let showPdhPdl = true;
-let pivotLines = [];
-let ws = null;
-let candles = [];
-
-const chartEl = document.getElementById('chart');
-const timerEl = document.getElementById('candle-countdown');
-
-const chart = LightweightCharts.createChart(chartEl, {
-  layout: {
-    background: { color: '#131722' },
-    textColor: '#d1d4dc',
-  },
-  grid: {
-    vertLines: { color: '#1e222d' },
-    horzLines: { color: '#1e222d' },
-  },
-  rightPriceScale: { borderColor: '#2a2e39' },
-  timeScale: { borderColor: '#2a2e39', timeVisible: true },
-  crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
-});
 
 const candleSeries = chart.addCandlestickSeries({
   upColor: '#26a69a',
