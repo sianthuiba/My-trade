@@ -18,12 +18,6 @@ function formatRemaining(totalSeconds) {
   const pad = (n) => String(n).padStart(2, '0');
   return h > 0 ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
 }
-
-export function startCandleTimer(timeframe, element) {
-  stopCandleTimer();
-  const tfSeconds = TIMEFRAME_SECONDS[timeframe];
-  if (!tfSeconds || !element) return;
-
   const update = () => {
     const nowSec = Math.floor(Date.now() / 1000);
     const remaining = tfSeconds - (nowSec % tfSeconds);
