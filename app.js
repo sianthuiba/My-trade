@@ -1918,14 +1918,6 @@ let pdlLine = null;
  * Expects candles sorted oldest -> newest: [{ time, open, high, low, close }, ...]
  * where `time` is a Unix timestamp in seconds.
  */
-export function calculatePDHPDL(candles) {
-  if (!candles || candles.length === 0) return null;
-
-  const getUtcDayKey = (unixSec) => {
-    const d = new Date(unixSec * 1000);
-    return `${d.getUTCFullYear()}-${d.getUTCMonth()}-${d.getUTCDate()}`;
-  };
-
   // Identify the current (latest) UTC day from the last candle
   const latestDayKey = getUtcDayKey(candles[candles.length - 1].time);
 
